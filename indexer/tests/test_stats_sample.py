@@ -23,7 +23,7 @@ def test_statistiques(conn: Connexion, art39: None) -> None:
                     "VIGUEUR",
                     "2020-01-01",
                     "2999-01-01",
-                    liens=(("CITATION", "", "", "CGI 39, 999 Z"),),
+                    liens=(("CITATION", "", "", "CGI 39 4, 39, 999 Z"),),
                 ),
                 "f.xml",
             )
@@ -33,7 +33,8 @@ def test_statistiques(conn: Connexion, art39: None) -> None:
     assert s["versions"]["CGI"] == len(ART39) + 1
     assert s["versions"]["LPF"] == 0
     assert s["applicables_aujourdhui"]["CGI"] == 2
-    assert (s["citations"], s["citations_non_resolues"]) == (2, 1)
+    # « 39 4 » est l'art. 39, § 4 : résolue ; seule « 999 Z » ne l'est pas.
+    assert (s["citations"], s["citations_non_resolues"]) == (3, 1)
     assert s["archives"] == []
 
 

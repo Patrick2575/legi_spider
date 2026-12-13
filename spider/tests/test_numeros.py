@@ -1,6 +1,6 @@
 import pytest
 
-from legi_spider.numeros import num_key
+from legi_spider.numeros import jetons, num_key
 
 
 @pytest.mark.parametrize(
@@ -20,3 +20,19 @@ from legi_spider.numeros import num_key
 )
 def test_num_key(brut: str, cle: str) -> None:
     assert num_key(brut) == cle
+
+
+@pytest.mark.parametrize(
+    ("num", "attendu"),
+    [
+        ("39 terdecies 2", ("39", "terdecies", "2")),
+        ("150-0-B ter", ("150-0", "b", "ter")),
+        ("150-0 B ter", ("150-0", "b", "ter")),
+        ("L. 64 A", ("l", "64", "a")),
+        ("art. 102 I", ("102", "i")),
+        ("1701", ("1701",)),
+    ],
+)
+def test_jetons_gardent_les_frontieres(num: str, attendu: tuple[str, ...]) -> None:
+    assert jetons(num) == attendu
+    assert "".join(jetons(num)) == num_key(num)

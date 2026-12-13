@@ -40,8 +40,8 @@ def test_upsert_puis_remplacement(conn: Connexion) -> None:
         conn, [v("LEGIARTI000000000001", fin="2025-01-01", liens=(("CITATION", "", "", "CGI 219"),))]
     )
     assert conn.execute("select date_fin from article_version").fetchone() == {"date_fin": date(2025, 1, 1)}
-    assert conn.execute("select cible_texte_id, cible_num_key from lien").fetchall() == [
-        {"cible_texte_id": "LEGITEXT000006069577", "cible_num_key": "219"}
+    assert conn.execute("select cible_texte_id, cible_num from lien").fetchall() == [
+        {"cible_texte_id": "LEGITEXT000006069577", "cible_num": "219"}
     ]
 
 

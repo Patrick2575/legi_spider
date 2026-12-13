@@ -86,6 +86,14 @@ def test_increment_sans_global_refuse(conn: Connexion, tmp_path: Path) -> None:
         appliquer(conn, make_tar(tmp_path, "LEGI_20261211-214211.tar.gz", {}))
 
 
+def test_increment_anterieur_au_dernier_applique_refuse(conn: Connexion, tmp_path: Path) -> None:
+    # Rejouer un vieil incrément écraserait des versions plus récentes et ferait revivre des supprimées.
+    appliquer(conn, make_tar(tmp_path, GLOBAL, {}))
+    appliquer(conn, make_tar(tmp_path, "LEGI_20261211-214211.tar.gz", {}))
+    with pytest.raises(ArchiveHorsOrdre, match="LEGI_20261120"):
+        appliquer(conn, make_tar(tmp_path, "LEGI_20261120-214211.tar.gz", {}))
+
+
 def test_erreur_annule_tout(conn: Connexion, tmp_path: Path) -> None:
     g = make_tar(
         tmp_path,

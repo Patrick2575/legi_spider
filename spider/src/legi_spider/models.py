@@ -24,7 +24,7 @@ class LienRow:
     typelien: str
     cible_version_id: str | None
     cible_texte_id: str | None
-    cible_num_key: str | None
+    cible_num: str | None  # numéro tel que cité, ex. « 170 1 »
     libelle: str
 
 

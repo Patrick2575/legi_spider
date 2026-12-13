@@ -19,7 +19,7 @@ class Resultat:
 
 
 class ArchiveHorsOrdre(Exception):
-    """Incrément présenté alors qu'aucun export complet n'est chargé."""
+    """Incrément présenté sans export complet chargé, ou antérieur à la dernière archive appliquée."""
 
 
 def appliquer(conn: Connexion, chemin: Path, texte_ids: set[str] | None = None, lot: int = 2000) -> Resultat:
@@ -32,6 +32,13 @@ def appliquer(conn: Connexion, chemin: Path, texte_ids: set[str] | None = None, 
         raise ArchiveHorsOrdre(f"{info.fichier} : charger d'abord un export complet (Freemium_legi_global_*)")
     if dernier is not None and info.horodatage <= dernier:
         return Resultat(info.fichier, "anterieure_au_global", 0, 0)
+    derniere = repo.derniere_appliquee(conn)
+    if derniere is not None and info.horodatage <= derniere:
+        # L'appliquer écraserait des versions plus récentes et ferait revivre des versions supprimées.
+        raise ArchiveHorsOrdre(
+            f"{info.fichier} : antérieure à la dernière archive appliquée ({derniere:%Y-%m-%d %H:%M:%S}) ; "
+            "recharger depuis l'export complet pour l'intégrer"
+        )
 
     try:
         versions = 0

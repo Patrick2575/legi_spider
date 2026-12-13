@@ -48,4 +48,39 @@ def test_cli_article_renvois(conn: Connexion, art39: None, runner: CliRunner) ->
     r = runner.invoke(app, ["article", "CGI", "209", "--date", "2023-06-01", "--renvois"])
     assert r.exit_code == 0, r.output
     assert "→ CGI art. 39 : LEGIARTI000046872552" in r.output
-    assert "→ CGI 39, 999 Z : non trouvé à cette date" in r.output
+    assert "→ CGI 999 Z : référence non reconnue dans le corpus" in r.output
+
+
+def test_cli_article_chevauchement_signale(conn: Connexion, art39: None, runner: CliRunner) -> None:
+    r = runner.invoke(app, ["article", "CGI", "39", "--date", "1982-09-01"])
+    assert r.exit_code == 0, r.output
+    assert "Attention : 2 versions couvrent cette date" in r.output
+    r = runner.invoke(app, ["article", "CGI", "39", "--date", "2023-06-01"])
+    assert "Attention" not in r.output
+
+
+def test_cli_renvois_libelles(conn: Connexion, runner: CliRunner) -> None:
+    from legi_fixtures import article_xml
+
+    from legi_index.repo import upsert_versions
+    from legi_spider.models import ArticleVersion
+    from legi_spider.parser import parse_article
+
+    def vigueur(
+        id: str, num: str, debut: str, liens: tuple[tuple[str, str, str, str], ...] = ()
+    ) -> ArticleVersion:
+        return parse_article(article_xml(id, num, "VIGUEUR", debut, "2999-01-01", liens=liens), "f.xml")
+
+    upsert_versions(
+        conn,
+        [
+            vigueur("LEGIARTI000000000170", "170", "2020-01-01"),
+            vigueur("LEGIARTI000000001010", "1010", "2024-01-01"),
+            vigueur("LEGIARTI000000000001", "1", "2020-01-01", (("CITATION", "", "", "CGI 170 1, 1010"),)),
+        ],
+    )
+    conn.commit()
+    r = runner.invoke(app, ["article", "CGI", "1", "--date", "2023-06-01", "--renvois"])
+    assert r.exit_code == 0, r.output
+    assert "→ CGI art. 170 : LEGIARTI000000000170 (cité « 170 1 »)" in r.output
+    assert "→ CGI art. 1010 : aucune version applicable à cette date" in r.output

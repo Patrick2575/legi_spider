@@ -4,6 +4,8 @@ Aucune fonction ne valide la transaction : l'appelant décide du commit.
 """
 
 import random
+from collections import defaultdict
+from collections.abc import Callable, Iterable
 from dataclasses import astuple, dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -11,7 +13,7 @@ from typing import Any
 from legi_index.db import Connexion
 from legi_spider.citations import to_rows
 from legi_spider.models import ArticleVersion, InfoArchive
-from legi_spider.numeros import num_key
+from legi_spider.numeros import jetons, num_key
 from legi_spider.textes import id_to_alias
 
 SOURCE_LEGI = "LEGI"
@@ -28,7 +30,7 @@ ON CONFLICT (id) DO UPDATE SET
 """
 
 _INSERT_LIEN = """
-INSERT INTO lien (version_id, typelien, cible_version_id, cible_texte_id, cible_num_key, libelle)
+INSERT INTO lien (version_id, typelien, cible_version_id, cible_texte_id, cible_num, libelle)
 VALUES (%s, %s, %s, %s, %s, %s)
 """
 
@@ -89,6 +91,13 @@ def dernier_global(conn: Connexion) -> datetime | None:
     return ligne["h"] if ligne else None
 
 
+def derniere_appliquee(conn: Connexion) -> datetime | None:
+    ligne = conn.execute(
+        "SELECT max(horodatage) AS h FROM sync_etat WHERE source = %s", (SOURCE_LEGI,)
+    ).fetchone()
+    return ligne["h"] if ligne else None
+
+
 def marquer_appliquee(conn: Connexion, info: InfoArchive) -> None:
     conn.execute(
         "INSERT INTO sync_etat (source, fichier, horodatage, est_global) VALUES (%s, %s, %s, %s)",
@@ -102,10 +111,12 @@ _COLONNES = (
 )
 # Règle de sélection : version couvrant la date, hors versions jamais entrées en vigueur ou annulées ;
 # en cas de chevauchement, la plus récente l'emporte.
-_VERSION_A_DATE = f"""
-SELECT {_COLONNES} FROM article_version
+_COUVRE_LA_DATE = """
 WHERE texte_id = %s AND num_key = %s AND date_debut <= %s AND %s < date_fin
   AND etat NOT IN ('MODIFIE_MORT_NE', 'ANNULE')
+"""
+_VERSION_A_DATE = f"""
+SELECT {_COLONNES} FROM article_version {_COUVRE_LA_DATE}
 ORDER BY date_debut DESC, id DESC
 LIMIT 1
 """
@@ -114,9 +125,10 @@ LIMIT 1
 @dataclass(frozen=True)
 class Renvoi:
     libelle: str
+    reference: str  # numéro tel que cité, ex. « 170 1 »
     texte_id: str
-    num_key: str
-    version: ArticleVersion | None
+    num: str | None  # numéro officiel de l'article désigné ; None s'il n'est pas dans le corpus
+    version: ArticleVersion | None  # version applicable à la date ; None s'il n'y en a aucune
 
 
 def version_a_date(conn: Connexion, texte_id: str, num: str, d: date) -> ArticleVersion | None:
@@ -125,27 +137,67 @@ def version_a_date(conn: Connexion, texte_id: str, num: str, d: date) -> Article
     return ArticleVersion(**ligne) if ligne else None
 
 
+def nombre_versions_a_date(conn: Connexion, texte_id: str, num: str, d: date) -> int:
+    """Nombre de versions couvrant la date d : plus d'une signale un chevauchement à vérifier."""
+    ligne = conn.execute(
+        f"SELECT count(*) AS n FROM article_version {_COUVRE_LA_DATE}", (texte_id, num_key(num), d, d)
+    ).fetchone()
+    return int(ligne["n"]) if ligne else 0
+
+
+def resoudre(reference: str, nums_de_cle: Callable[[str], Iterable[str]]) -> str | None:
+    """Numéro officiel de l'article désigné par une référence citée ; None s'il n'est pas dans le corpus.
+
+    Retient le plus long début de la référence qui est, mot pour mot, le numéro d'un article :
+    « 39 terdecies 2 » → 39 terdecies ; « 170 1 » → 170 et non 1701 ; « 102 I » → 102 I s'il existe.
+    nums_de_cle(clé) donne les numéros officiels des articles de cette clé (voir num_key).
+    """
+    mots = jetons(reference)
+    for k in range(len(mots), 0, -1):
+        debut = mots[:k]
+        for num in nums_de_cle("".join(debut)):
+            if jetons(num) == debut:
+                return num
+    return None
+
+
+def _nums_de_cle(conn: Connexion, texte_id: str) -> Callable[[str], list[str]]:
+    def nums(cle: str) -> list[str]:
+        lignes = conn.execute(
+            "SELECT DISTINCT num FROM article_version WHERE texte_id = %s AND num_key = %s ORDER BY num",
+            (texte_id, cle),
+        ).fetchall()
+        return [ligne["num"] for ligne in lignes]
+
+    return nums
+
+
+_CITATIONS = """
+SELECT l.libelle,
+       coalesce(cible.texte_id, l.cible_texte_id) AS texte_id,
+       coalesce(cible.num, l.cible_num) AS reference,
+       cible.num AS num_cible
+FROM lien l LEFT JOIN article_version cible ON cible.id = l.cible_version_id
+WHERE l.typelien = 'CITATION'
+"""
+
+
 def renvois(conn: Connexion, version_id: str, d: date) -> list[Renvoi]:
     """Articles du corpus cités par la version, chacun dans sa version applicable à la date d."""
-    lignes = conn.execute(
-        """
-        SELECT l.libelle,
-               coalesce(cible.texte_id, l.cible_texte_id) AS texte_id,
-               coalesce(cible.num_key, l.cible_num_key) AS num_key
-        FROM lien l LEFT JOIN article_version cible ON cible.id = l.cible_version_id
-        WHERE l.version_id = %s AND l.typelien = 'CITATION'
-        ORDER BY l.id
-        """,
-        (version_id,),
-    ).fetchall()
+    lignes = conn.execute(_CITATIONS + " AND l.version_id = %s ORDER BY l.id", (version_id,)).fetchall()
     vus: set[tuple[str, str]] = set()
     resultat: list[Renvoi] = []
     for ligne in lignes:
-        cle = (ligne["texte_id"], ligne["num_key"])
-        if cle[0] is None or cle[1] is None or cle in vus:
+        texte_id, reference = ligne["texte_id"], ligne["reference"]
+        if texte_id is None or reference is None:
+            continue  # cible hors corpus (autre code, loi, décret)
+        num = ligne["num_cible"] or resoudre(reference, _nums_de_cle(conn, texte_id))
+        cle = (texte_id, num_key(num) if num else "?" + num_key(reference))
+        if cle in vus:
             continue
         vus.add(cle)
-        resultat.append(Renvoi(ligne["libelle"], cle[0], cle[1], version_a_date(conn, cle[0], cle[1], d)))
+        version = version_a_date(conn, texte_id, num, d) if num else None
+        resultat.append(Renvoi(ligne["libelle"], reference, texte_id, num, version))
     return resultat
 
 
@@ -172,24 +224,32 @@ def statistiques(conn: Connexion) -> dict[str, Any]:
             (aujourdhui, aujourdhui),
         ).fetchall()
     }
-    citations = conn.execute(
-        """
-        SELECT count(*) AS total,
-               count(*) FILTER (WHERE NOT EXISTS (
-                   SELECT 1 FROM article_version av
-                   WHERE av.id = l.cible_version_id
-                      OR (av.texte_id = l.cible_texte_id AND av.num_key = l.cible_num_key))) AS non_resolues
-        FROM lien l WHERE l.typelien = 'CITATION'
-        """
-    ).fetchone()
+    # Même résolution que renvois(), sur un index en mémoire des numéros (quelques dizaines de milliers).
+    index: defaultdict[tuple[str, str], list[str]] = defaultdict(list)
+    for r in conn.execute("SELECT DISTINCT texte_id, num_key, num FROM article_version ORDER BY num"):
+        index[(r["texte_id"], r["num_key"])].append(r["num"])
+
+    def depuis_index(texte_id: str) -> Callable[[str], list[str]]:
+        return lambda cle: index.get((texte_id, cle), [])
+
+    total = non_resolues = 0
+    for ligne in conn.execute(_CITATIONS):
+        total += 1
+        texte_id, reference = ligne["texte_id"], ligne["reference"]
+        resolue = ligne["num_cible"] is not None or (
+            texte_id is not None
+            and reference is not None
+            and resoudre(reference, depuis_index(texte_id)) is not None
+        )
+        non_resolues += not resolue
     archives = [
         r["fichier"] for r in conn.execute("SELECT fichier FROM sync_etat ORDER BY horodatage").fetchall()
     ]
     return {
         "versions": versions,
         "applicables_aujourdhui": applicables,
-        "citations": citations["total"] if citations else 0,
-        "citations_non_resolues": citations["non_resolues"] if citations else 0,
+        "citations": total,
+        "citations_non_resolues": non_resolues,
         "archives": archives,
     }
 

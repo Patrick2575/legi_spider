@@ -10,6 +10,7 @@ import typer
 from legi_index import config, ingest, repo
 from legi_index import db as base
 from legi_spider.download import telecharger
+from legi_spider.numeros import num_key
 from legi_spider.textes import TEXTES, alias_to_id, id_to_alias
 
 app = typer.Typer(help="Chargement des textes LEGI dans PostgreSQL et consultation.", no_args_is_help=True)
@@ -47,7 +48,11 @@ def sync(dest: Annotated[Path | None, typer.Option(help="Dossier des archives")]
     """Télécharge les archives manquantes puis les applique (tâche nocturne)."""
     chemins = telecharger(dest or config.legi_data_dir())
     with base.connect() as conn:
-        _afficher(ingest.appliquer_tout(conn, chemins))
+        try:
+            _afficher(ingest.appliquer_tout(conn, chemins))
+        except ingest.ArchiveHorsOrdre as e:
+            typer.echo(str(e))
+            raise typer.Exit(1) from e
 
 
 @app.command()
@@ -76,6 +81,12 @@ def article(
             f"{alias} art. {v.num} — version {v.id} ({v.etat}, du {v.date_debut.isoformat()} "
             f"au {v.date_fin.isoformat()})"
         )
+        concurrentes = repo.nombre_versions_a_date(conn, texte_id, num, d)
+        if concurrentes > 1:
+            typer.echo(
+                f"Attention : {concurrentes} versions couvrent cette date ; la plus récente est affichée, "
+                "à vérifier sur Légifrance."
+            )
         typer.echo(v.chemin)
         typer.echo("")
         typer.echo(v.contenu_texte)
@@ -87,11 +98,14 @@ def article(
         if avec_renvois:
             typer.echo("")
             for r in repo.renvois(conn, v.id, d):
-                if r.version is None:
-                    typer.echo(f"→ {r.libelle} : non trouvé à cette date")
+                cible = id_to_alias(r.texte_id) or r.texte_id
+                if r.num is None:
+                    typer.echo(f"→ {cible} {r.reference} : référence non reconnue dans le corpus")
+                elif r.version is None:
+                    typer.echo(f"→ {cible} art. {r.num} : aucune version applicable à cette date")
                 else:
-                    cible = id_to_alias(r.texte_id) or r.texte_id
-                    typer.echo(f"→ {cible} art. {r.version.num} : {r.version.id}")
+                    cite = "" if num_key(r.reference) == num_key(r.num) else f" (cité « {r.reference} »)"
+                    typer.echo(f"→ {cible} art. {r.version.num} : {r.version.id}{cite}")
 
 
 @app.command()

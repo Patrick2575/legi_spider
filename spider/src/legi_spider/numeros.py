@@ -15,3 +15,13 @@ def num_key(num: str) -> str:
     cle = _PREFIXE.sub("", num).lower()
     cle = _ESPACES_POINTS.sub("", cle)
     return _TIRET_AVANT_LETTRE.sub("", cle)
+
+
+def jetons(num: str) -> tuple[str, ...]:
+    """Mots du numéro, normalisés comme num_key mais sans les coller.
+
+    « 170 1 » (art. 170, § 1) → (« 170 », « 1 »), à ne pas confondre avec l'art. 1701.
+    Leur concaténation est toujours num_key(num).
+    """
+    texte = _TIRET_AVANT_LETTRE.sub(" ", _PREFIXE.sub("", num).lower())
+    return tuple(mot for mot in (brut.replace(".", "") for brut in texte.split()) if mot)

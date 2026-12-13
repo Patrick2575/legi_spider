@@ -4,7 +4,8 @@ import pytest
 from legi_fixtures import CGI, LPF, article_xml
 
 from legi_index.db import Connexion
-from legi_index.repo import renvois, upsert_versions, version_a_date
+from legi_index.repo import nombre_versions_a_date, renvois, upsert_versions, version_a_date
+from legi_spider.models import ArticleVersion
 from legi_spider.parser import parse_article
 
 
@@ -79,9 +80,51 @@ def test_renvois_resolus_a_la_date(conn: Connexion, art39: None) -> None:
         ],
     )
     r = renvois(conn, "LEGIARTI000000000100", date(2023, 6, 1))
-    assert [(x.num_key, x.version.id if x.version else None) for x in r] == [
-        ("219", "LEGIARTI000000000219"),
-        ("999z", None),
-        ("39", "LEGIARTI000046872552"),
+    assert [(x.reference, x.num, x.version.id if x.version else None) for x in r] == [
+        ("219", "219", "LEGIARTI000000000219"),
+        ("999 Z", None, None),
+        ("39", "39", "LEGIARTI000046872552"),
     ]
     assert r[0].texte_id == CGI and r[1].libelle == "CGI 219, 999 Z"
+
+
+def _vigueur(
+    id: str, num: str, debut: str = "2020-01-01", liens: tuple[tuple[str, str, str, str], ...] = ()
+) -> ArticleVersion:
+    return parse_article(article_xml(id, num, "VIGUEUR", debut, "2999-01-01", liens=liens), "f.xml")
+
+
+def test_renvois_subdivisions_et_plages(conn: Connexion) -> None:
+    upsert_versions(
+        conn,
+        [
+            _vigueur("LEGIARTI000000000170", "170"),
+            _vigueur("LEGIARTI000000001701", "1701"),
+            _vigueur("LEGIARTI000000000390", "39 terdecies"),
+            _vigueur("LEGIARTI000000000102", "102"),
+            _vigueur("LEGIARTI000000001021", "102 I"),
+            _vigueur("LEGIARTI000000000108", "108"),
+            _vigueur("LEGIARTI000000001010", "1010", debut="2024-01-01"),
+            _vigueur(
+                "LEGIARTI000000000001",
+                "1",
+                liens=(("CITATION", "", "", "CGI 170 1, 39 terdecies 2, 102 I, 108 à 119, 1010, 1701"),),
+            ),
+        ],
+    )
+    r = renvois(conn, "LEGIARTI000000000001", date(2023, 6, 1))
+    assert [(x.reference, x.num, x.version.id if x.version else None) for x in r] == [
+        ("170 1", "170", "LEGIARTI000000000170"),  # § 1 de l'art. 170, pas l'art. 1701
+        ("39 terdecies 2", "39 terdecies", "LEGIARTI000000000390"),
+        ("102 I", "102 I", "LEGIARTI000000001021"),  # « 102 I » est un article à part entière
+        ("108", "108", "LEGIARTI000000000108"),
+        ("119", None, None),  # absent du corpus
+        ("1010", "1010", None),  # connu, mais pas encore en vigueur au 2023-06-01
+        ("1701", "1701", "LEGIARTI000000001701"),
+    ]
+
+
+def test_nombre_versions_a_date(conn: Connexion, art39: None) -> None:
+    assert nombre_versions_a_date(conn, CGI, "39", date(1982, 9, 1)) == 2
+    assert nombre_versions_a_date(conn, CGI, "39", date(2023, 6, 1)) == 1
+    assert nombre_versions_a_date(conn, CGI, "39", date(2004, 5, 1)) == 0
