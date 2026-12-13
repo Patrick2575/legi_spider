@@ -1,7 +1,10 @@
 """Enregistrements neutres produits par legi-spider."""
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
+from typing import Any
+
+SCHEMA_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -58,3 +61,43 @@ class InfoArchive:
     fichier: str
     horodatage: datetime
     est_global: bool
+
+
+Enregistrement = InfoArchive | ArticleVersion | Suppression
+
+
+def vers_json(obj: Enregistrement) -> dict[str, Any]:
+    """Dictionnaire sérialisable en JSON (format JSON Lines, version SCHEMA_VERSION)."""
+    if isinstance(obj, InfoArchive):
+        return {
+            "type": "archive",
+            "schema_version": SCHEMA_VERSION,
+            "fichier": obj.fichier,
+            "horodatage": obj.horodatage.isoformat(),
+            "est_global": obj.est_global,
+        }
+    if isinstance(obj, Suppression):
+        return {"type": "suppression", "id": obj.id}
+    d = asdict(obj)
+    d["date_debut"] = obj.date_debut.isoformat()
+    d["date_fin"] = obj.date_fin.isoformat()
+    return {"type": "article_version", **d}
+
+
+def depuis_json(d: dict[str, Any]) -> Enregistrement:
+    """Inverse de vers_json ; ValueError si le type ou la version du format est inconnu."""
+    match d.get("type"):
+        case "archive":
+            if d.get("schema_version") != SCHEMA_VERSION:
+                raise ValueError(f"Version de format non prise en charge : {d.get('schema_version')}")
+            return InfoArchive(d["fichier"], datetime.fromisoformat(d["horodatage"]), d["est_global"])
+        case "suppression":
+            return Suppression(d["id"])
+        case "article_version":
+            champs = {k: v for k, v in d.items() if k != "type"}
+            champs["date_debut"] = date.fromisoformat(champs["date_debut"])
+            champs["date_fin"] = date.fromisoformat(champs["date_fin"])
+            champs["liens"] = [Lien(**lien) for lien in champs["liens"]]
+            return ArticleVersion(**champs)
+        case autre:
+            raise ValueError(f"Type d'enregistrement inconnu : {autre}")
