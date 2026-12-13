@@ -1,7 +1,7 @@
 """Enregistrements neutres produits par legi-spider."""
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
 
 @dataclass(frozen=True)
@@ -42,3 +42,19 @@ class ArticleVersion:
     nota_texte: str
     source_fichier: str
     liens: list[Lien] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Suppression:
+    """Version d'article à supprimer (liste de suppression d'un incrément)."""
+
+    id: str
+
+
+@dataclass(frozen=True)
+class InfoArchive:
+    """Identité d'une archive DILA, tirée de son nom de fichier."""
+
+    fichier: str
+    horodatage: datetime
+    est_global: bool
