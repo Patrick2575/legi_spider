@@ -8,7 +8,8 @@ from typer.testing import CliRunner
 
 from legi_index.cli import app
 from legi_index.db import Connexion
-from legi_index.repo import echantillon, statistiques, upsert_versions, version_a_date
+from legi_index.repo import echantillon, marquer_supprimees, statistiques, upsert_versions, version_a_date
+from legi_spider.archive import info_archive
 from legi_spider.parser import parse_article
 
 
@@ -63,3 +64,19 @@ def test_cli_stats(conn: Connexion, art39: None, runner: CliRunner) -> None:
     r = runner.invoke(app, ["stats"])
     assert r.exit_code == 0, r.output
     assert "CGI" in r.output and str(len(ART39)) in r.output
+    assert "Versions retirées par la DILA (conservées) : 0" in r.output
+
+
+def test_versions_supprimees_hors_statistiques_et_echantillon(conn: Connexion) -> None:
+    upsert_versions(
+        conn,
+        [
+            parse_article(
+                article_xml("LEGIARTI000000000500", "500", "VIGUEUR", "2020-01-01", "2999-01-01"), "f"
+            )
+        ],
+    )
+    marquer_supprimees(conn, ["LEGIARTI000000000500"], info_archive("LEGI_20261211-214211.tar.gz"))
+    s = statistiques(conn)
+    assert (s["versions"]["CGI"], s["applicables_aujourdhui"]["CGI"], s["versions_supprimees"]) == (0, 0, 1)
+    assert echantillon(conn, 5) == []

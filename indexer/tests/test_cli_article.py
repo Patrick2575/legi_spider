@@ -84,3 +84,28 @@ def test_cli_renvois_libelles(conn: Connexion, runner: CliRunner) -> None:
     assert r.exit_code == 0, r.output
     assert "→ CGI art. 170 : LEGIARTI000000000170 (cité « 170 1 »)" in r.output
     assert "→ CGI art. 1010 : aucune version applicable à cette date" in r.output
+
+
+def test_cli_version_par_identifiant(conn: Connexion, runner: CliRunner) -> None:
+    from legi_fixtures import article_xml
+
+    from legi_index.repo import marquer_supprimees, upsert_versions
+    from legi_spider.archive import info_archive
+    from legi_spider.parser import parse_article
+
+    upsert_versions(
+        conn,
+        [
+            parse_article(
+                article_xml("LEGIARTI000000000500", "500", "VIGUEUR", "2020-01-01", "2999-01-01"), "f"
+            )
+        ],
+    )
+    marquer_supprimees(conn, ["LEGIARTI000000000500"], info_archive("LEGI_20261211-214211.tar.gz"))
+    conn.commit()
+    r = runner.invoke(app, ["version", "LEGIARTI000000000500"])
+    assert r.exit_code == 0, r.output
+    assert "CGI art. 500 — version LEGIARTI000000000500 (VIGUEUR, du 2020-01-01 au 2999-01-01)" in r.output
+    assert "Supprimée par la DILA le 2026-12-11 (archive LEGI_20261211-214211.tar.gz)" in r.output
+    r = runner.invoke(app, ["version", "LEGIARTI000000009999"])
+    assert r.exit_code == 1 and "Version inconnue : LEGIARTI000000009999" in r.output

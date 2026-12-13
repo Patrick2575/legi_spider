@@ -53,7 +53,7 @@ def appliquer(conn: Connexion, chemin: Path, texte_ids: set[str] | None = None, 
             else:
                 a_supprimer.append(enregistrement.id)
         versions += repo.upsert_versions(conn, tampon)
-        suppressions = repo.delete_versions(conn, a_supprimer)
+        suppressions = repo.marquer_supprimees(conn, a_supprimer, info)
         repo.marquer_appliquee(conn, info)
         conn.commit()
     except BaseException:

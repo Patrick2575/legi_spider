@@ -48,7 +48,11 @@ def test_global_puis_increment(conn: Connexion, tmp_path: Path) -> None:
     assert conn.execute("select etat from article_version where id='LEGIARTI000000000001'").fetchone() == {
         "etat": "MODIFIE"
     }
-    assert compter(conn) == 1
+    # La version supprimée par la DILA est gardée, marquée par l'incrément qui l'a retirée.
+    assert compter(conn) == 2
+    assert conn.execute(
+        "select supprime_par from article_version where id='LEGIARTI000000000002'"
+    ).fetchone() == {"supprime_par": i.name}
 
 
 def test_lots_multiples(conn: Connexion, tmp_path: Path) -> None:
