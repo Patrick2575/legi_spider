@@ -102,6 +102,9 @@ deploy/       docker-compose.yml, configuration du proxy
 * `lien` : version source → cible (version `LEGIARTI`, ou couple texte + numéro pour les citations sans identifiant), type de lien, libellé d'origine.
 * `chunk` (phase 2) : texte indexé, rattaché à une version, un paragraphe BOFiP ou une zone de décision ; vecteur dense, vecteur creux, index plein texte.
 * `sync_etat` : archives appliquées, par source.
+* **Versions supprimées par la DILA :** conservées, avec `supprime_le` (horodatage de l'archive) et `supprime_par` (nom de l'archive) ; exclues de toute sélection à une date et de toute résolution de renvoi ; consultables par identifiant. Une version republiée plus tard redevient active.
+* `journal_reponse` (phases 3–4) : question, date de référence, heure, réponse, et pour chaque source citée son identifiant et le texte exact remis au modèle. Le journal est une preuve autonome : il ne dépend pas de l'état ultérieur de la base. Écrit par le serveur à partir de la trace produite par l'agent.
+  * *Approche écartée :* historiser toute la base (chaque modification d'une version conservée avec sa période de connaissance) et ne stocker que des identifiants dans le journal. Elle répond à « que savait la base ? » au prix d'un second filtre de dates dans toutes les requêtes ; la question juridique est « qu'a vu le moteur ? », à laquelle la copie dans le journal répond directement.
 
 Requête temporelle de base : `date_debut <= :date_ref AND :date_ref < date_fin`, versions `MODIFIE_MORT_NE` et `ANNULE` exclues ; en cas de chevauchement, la version la plus récente l'emporte.
 
@@ -160,4 +163,4 @@ Sources vérifiées le 2026-12-12, toutes en téléchargement libre :
 * Cadre de l'application web (à choisir en phase 4).
 
 ## 8. Points ouverts (repris du cahier § 9)
-Périmètre fiscal exact, disponibilité d'un professionnel pour le jeu de référence, hébergement en production, forme exacte du client (application web seule ou intégration au logiciel du cabinet), volumétrie et budget.
+Périmètre fiscal exact, disponibilité d'un professionnel pour le jeu de référence, hébergement en production, forme exacte du client (application web seule ou intégration au logiciel du cabinet), volumétrie et budget, durée de conservation et droits d'accès du journal des réponses.

@@ -21,13 +21,16 @@ legi-index sync                      # télécharge ce qui manque, puis applique
 legi-index load data/legi/*.tar.gz   # ou : applique des archives déjà téléchargées
 ```
 
-Chaque archive est appliquée en une seule transaction et enregistrée : la rejouer ne fait rien, une erreur n'écrit rien. Un incrément ne peut être appliqué qu'après un export complet ; un incrément antérieur à l'export complet chargé est ignoré. `sync` est la tâche à programmer chaque nuit.
+Chaque archive est appliquée en une seule transaction et enregistrée : la rejouer ne fait rien, une erreur n'écrit rien. Un incrément ne peut être appliqué qu'après un export complet ; un incrément antérieur à l'export complet chargé est ignoré ; un incrément antérieur à la dernière archive appliquée est refusé (il écraserait des données plus récentes). `sync` est la tâche à programmer chaque nuit.
+
+Les versions que la DILA retire (liste de suppression des incréments) ne sont pas effacées : elles sont marquées avec la date et le nom de l'archive, ne sont plus jamais proposées comme applicables, et restent consultables par leur identifiant. Une version republiée redevient active.
 
 ## Consulter
 
 ```powershell
 legi-index article CGI 39 --date 2023-06-01
 legi-index article LPF "L64 A" --renvois
+legi-index version LEGIARTI000006302199   # une version par son identifiant, même retirée
 legi-index stats
 ```
 

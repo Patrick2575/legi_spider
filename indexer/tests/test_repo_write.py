@@ -5,9 +5,9 @@ from legi_fixtures import article_xml
 from legi_index.db import Connexion
 from legi_index.repo import (
     archive_appliquee,
-    delete_versions,
     dernier_global,
     marquer_appliquee,
+    marquer_supprimees,
     upsert_versions,
 )
 from legi_spider.archive import info_archive
@@ -49,10 +49,29 @@ def test_upsert_lot_vide(conn: Connexion) -> None:
     assert upsert_versions(conn, []) == 0
 
 
-def test_delete_cascade(conn: Connexion) -> None:
+def test_suppression_conserve_la_version_et_ses_liens(conn: Connexion) -> None:
     upsert_versions(conn, [v("LEGIARTI000000000001", liens=(("CITATION", "", "", "CGI 219"),))])
-    assert delete_versions(conn, ["LEGIARTI000000000001", "LEGIARTI000000000099"]) == 1
-    assert compter(conn, "lien") == 0
+    info = info_archive("LEGI_20261211-214211.tar.gz")
+    assert marquer_supprimees(conn, ["LEGIARTI000000000001", "LEGIARTI000000000099"], info) == 1
+    assert compter(conn, "article_version") == 1 and compter(conn, "lien") == 1
+    assert conn.execute("select supprime_le, supprime_par from article_version").fetchone() == {
+        "supprime_le": datetime(2026, 12, 11, 21, 42, 11),
+        "supprime_par": "LEGI_20261211-214211.tar.gz",
+    }
+    # Une deuxième suppression ne change pas la date de la première.
+    assert (
+        marquer_supprimees(conn, ["LEGIARTI000000000001"], info_archive("LEGI_20261212-211306.tar.gz")) == 0
+    )
+
+
+def test_version_republiee_redevient_active(conn: Connexion) -> None:
+    upsert_versions(conn, [v("LEGIARTI000000000001")])
+    marquer_supprimees(conn, ["LEGIARTI000000000001"], info_archive("LEGI_20261211-214211.tar.gz"))
+    upsert_versions(conn, [v("LEGIARTI000000000001")])
+    assert conn.execute("select supprime_le, supprime_par from article_version").fetchone() == {
+        "supprime_le": None,
+        "supprime_par": None,
+    }
 
 
 def test_sync_etat(conn: Connexion) -> None:

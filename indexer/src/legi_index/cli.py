@@ -10,6 +10,7 @@ import typer
 from legi_index import config, ingest, repo
 from legi_index import db as base
 from legi_spider.download import telecharger
+from legi_spider.models import ArticleVersion
 from legi_spider.numeros import num_key
 from legi_spider.textes import TEXTES, alias_to_id, id_to_alias
 
@@ -55,6 +56,40 @@ def sync(dest: Annotated[Path | None, typer.Option(help="Dossier des archives")]
             raise typer.Exit(1) from e
 
 
+def _entete(alias: str, v: ArticleVersion) -> str:
+    return (
+        f"{alias} art. {v.num} — version {v.id} ({v.etat}, du {v.date_debut.isoformat()} "
+        f"au {v.date_fin.isoformat()})"
+    )
+
+
+def _corps(v: ArticleVersion) -> None:
+    typer.echo(v.chemin)
+    typer.echo("")
+    typer.echo(v.contenu_texte)
+    if v.nota_texte:
+        typer.echo("")
+        typer.echo(f"NOTA : {v.nota_texte}")
+    typer.echo("")
+    typer.echo(repo.LEGIFRANCE + v.id)
+
+
+@app.command()
+def version(version_id: Annotated[str, typer.Argument(help="Identifiant de version (LEGIARTI…)")]) -> None:
+    """Affiche une version par son identifiant, même si la DILA l'a retirée depuis."""
+    with base.connect() as conn:
+        stockee = repo.version_par_id(conn, version_id)
+    if stockee is None:
+        typer.echo(f"Version inconnue : {version_id}")
+        raise typer.Exit(1)
+    v = stockee.version
+    typer.echo(_entete(id_to_alias(v.texte_id) or v.texte_id, v))
+    if stockee.supprime_le is not None:
+        le = stockee.supprime_le.date().isoformat()
+        typer.echo(f"Supprimée par la DILA le {le} (archive {stockee.supprime_par})")
+    _corps(v)
+
+
 @app.command()
 def article(
     texte: Annotated[str, typer.Argument(help="Alias du texte (CGI, CGIAN1…, LPF)")],
@@ -77,24 +112,14 @@ def article(
         if v is None:
             typer.echo(f"Aucune version de {alias} art. {num} applicable au {d.isoformat()}.")
             raise typer.Exit(1)
-        typer.echo(
-            f"{alias} art. {v.num} — version {v.id} ({v.etat}, du {v.date_debut.isoformat()} "
-            f"au {v.date_fin.isoformat()})"
-        )
+        typer.echo(_entete(alias, v))
         concurrentes = repo.nombre_versions_a_date(conn, texte_id, num, d)
         if concurrentes > 1:
             typer.echo(
                 f"Attention : {concurrentes} versions couvrent cette date ; la plus récente est affichée, "
                 "à vérifier sur Légifrance."
             )
-        typer.echo(v.chemin)
-        typer.echo("")
-        typer.echo(v.contenu_texte)
-        if v.nota_texte:
-            typer.echo("")
-            typer.echo(f"NOTA : {v.nota_texte}")
-        typer.echo("")
-        typer.echo(repo.LEGIFRANCE + v.id)
+        _corps(v)
         if avec_renvois:
             typer.echo("")
             for r in repo.renvois(conn, v.id, d):
@@ -117,6 +142,7 @@ def stats() -> None:
     for alias, n in sorted(s["versions"].items()):
         typer.echo(f"{alias:<8} {n:>10} {s['applicables_aujourdhui'].get(alias, 0):>12}")
     typer.echo(f"Citations : {s['citations']}, non résolues : {s['citations_non_resolues']}")
+    typer.echo(f"Versions retirées par la DILA (conservées) : {s['versions_supprimees']}")
     typer.echo(
         f"Archives appliquées : {len(s['archives'])}"
         + (f" (dernière : {s['archives'][-1]})" if s["archives"] else "")

@@ -4,7 +4,15 @@ import pytest
 from legi_fixtures import CGI, LPF, article_xml
 
 from legi_index.db import Connexion
-from legi_index.repo import nombre_versions_a_date, renvois, upsert_versions, version_a_date
+from legi_index.repo import (
+    marquer_supprimees,
+    nombre_versions_a_date,
+    renvois,
+    upsert_versions,
+    version_a_date,
+    version_par_id,
+)
+from legi_spider.archive import info_archive
 from legi_spider.models import ArticleVersion
 from legi_spider.parser import parse_article
 
@@ -128,3 +136,24 @@ def test_nombre_versions_a_date(conn: Connexion, art39: None) -> None:
     assert nombre_versions_a_date(conn, CGI, "39", date(1982, 9, 1)) == 2
     assert nombre_versions_a_date(conn, CGI, "39", date(2023, 6, 1)) == 1
     assert nombre_versions_a_date(conn, CGI, "39", date(2004, 5, 1)) == 0
+
+
+def test_version_supprimee_jamais_applicable_mais_consultable(conn: Connexion) -> None:
+    upsert_versions(
+        conn,
+        [
+            _vigueur("LEGIARTI000000000500", "500"),
+            _vigueur("LEGIARTI000000000001", "1", liens=(("CITATION", "", "", "CGI 500"),)),
+        ],
+    )
+    marquer_supprimees(conn, ["LEGIARTI000000000500"], info_archive("LEGI_20261211-214211.tar.gz"))
+    assert version_a_date(conn, CGI, "500", date(2023, 6, 1)) is None
+    assert nombre_versions_a_date(conn, CGI, "500", date(2023, 6, 1)) == 0
+    # L'article n'existe plus que par une version supprimée : la référence n'est plus reconnue.
+    assert [(r.reference, r.num) for r in renvois(conn, "LEGIARTI000000000001", date(2023, 6, 1))] == [
+        ("500", None)
+    ]
+    stockee = version_par_id(conn, "LEGIARTI000000000500")
+    assert stockee is not None and stockee.version.num == "500"
+    assert stockee.supprime_par == "LEGI_20261211-214211.tar.gz"
+    assert version_par_id(conn, "LEGIARTI000000009999") is None
