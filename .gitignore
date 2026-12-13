@@ -12,3 +12,6 @@ build/
 dist/
 .env
 .superpowers/
+
+# Échantillons de contrôle produits par legi-index sample
+echantillon*.csv
