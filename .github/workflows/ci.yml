@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  controles:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: legi
+          POSTGRES_PASSWORD: legi
+          POSTGRES_DB: legi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U legi -d legi_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://legi:legi@localhost:5432/legi_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Installation
+        run: pip install -e "./spider[dev]" -e "./indexer[dev]"
+      - name: Analyse (ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Typage (mypy --strict)
+        run: mypy spider/src indexer/src
+      - name: Tests spider
+        run: pytest spider --cov=legi_spider --cov-fail-under=85
+      - name: Tests indexer
+        run: pytest indexer --cov=legi_index --cov-fail-under=85
+
+  images:
+    runs-on: ubuntu-latest
+    needs: controles
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image legi-spider
+        run: docker build -f spider/Dockerfile -t legi-spider .
+      - name: Image legi-index
+        run: docker build -f indexer/Dockerfile -t legi-index .

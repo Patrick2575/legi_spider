@@ -1,0 +1,48 @@
+name: legi
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: legi
+      POSTGRES_PASSWORD: legi
+      POSTGRES_DB: legi
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legi -d legi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Tâche de synchronisation, lancée à la demande ou chaque nuit :
+  #   docker compose -f deploy/docker-compose.yml run --rm indexer sync
+  indexer:
+    image: legi-index
+    build:
+      context: ..
+      dockerfile: indexer/Dockerfile
+    profiles: ["jobs"]
+    environment:
+      DATABASE_URL: postgresql://legi:legi@db:5432/legi
+      LEGI_DATA_DIR: /data/legi
+    volumes:
+      - ../data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  spider:
+    image: legi-spider
+    build:
+      context: ..
+      dockerfile: spider/Dockerfile
+    profiles: ["jobs"]
+    volumes:
+      - ../data:/data
+
+volumes:
+  pgdata:

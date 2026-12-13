@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legi Spider, solution et plan</title>
+<meta name="claude:search" content="Page de présentation d'un agent IA juridique et fiscal destiné aux experts-comptables : architecture à deux moteurs (ingestion des sources officielles, agent en cinq étapes) et six composants autonomes jusqu'au serveur et au client web, défis du droit français, choix techniques et plan de réalisation par phases avec critères de passage. Mise en page en blocs francs vert émeraude, rose pâle et noir, avec un schéma d'architecture.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e9f4ee);--soft:light-dark(#3d3d3d,#b9cfc4);--em:#00a86b;--emt:light-dark(#007a4e,#3fd69a);--pk:light-dark(#ffd6e0,#2e1a21);--pki:light-dark(#0b0b0b,#ffd6e0);--line:light-dark(#0b0b0b,#9fc4b2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:24px}
+h3{font-size:19px;line-height:1.2}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+code{font-size:.92em;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+
+nav{border-bottom:2px solid var(--line);background:var(--bg)}
+nav .wrap{display:flex;gap:6px 22px;flex-wrap:wrap;padding-block:12px}
+nav a{text-decoration:none;font-weight:600;font-size:15px;padding:10px 0}
+nav a:hover,nav a:focus-visible{text-decoration:underline;outline:none}
+nav b{margin-right:auto;font-weight:800}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);border:2px solid var(--line)}
+.hero .lead{background:var(--em);color:#0b0b0b;padding:clamp(20px,3vw,40px);display:flex;flex-direction:column;gap:18px}
+.hero .lead p{font-size:17px}
+.verdict{border-top:2px solid #0b0b0b;padding-top:16px}
+.verdict strong{display:block;font-size:22px;line-height:1.2;margin-bottom:6px}
+.hero figure{margin:0;padding:clamp(14px,2vw,28px);border-left:2px solid var(--line);display:flex;flex-direction:column;justify-content:center}
+figure svg{display:block;width:100%;min-width:600px;height:auto}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:70ch}
+.todo{display:grid;grid-template-columns:auto minmax(0,1fr);border:2px solid var(--line);border-top:0;background:var(--pk);color:var(--pki)}
+.todo h3{padding:16px 20px;border-right:2px solid var(--line);align-self:stretch;display:flex;align-items:center}
+.todo ul{margin:0;padding:14px 20px 14px 40px;display:flex;flex-wrap:wrap;gap:4px 36px}
+.todo li{padding-block:2px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.hero figure{border-left:0;border-top:2px solid var(--line)}.todo{grid-template-columns:minmax(0,1fr)}.todo h3{border-right:0;border-bottom:2px solid var(--line)}}
+
+.scope{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));border:2px solid var(--line)}
+.scope>div{padding:24px}
+.scope>div+div{border-left:2px solid var(--line)}
+.scope .v1{background:var(--em);color:#0b0b0b}
+.scope .v2{background:var(--pk);color:var(--pki)}
+.scope ul{margin:10px 0 0;padding-left:20px}
+.scope .tag{font-weight:800;font-size:15px;display:inline-block;border:2px solid currentColor;padding:2px 10px;margin-bottom:12px}
+@media(max-width:660px){.scope>div+div{border-left:0;border-top:2px solid var(--line)}}
+
+.rows{border:2px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);border-top:2px solid var(--line)}
+.row:first-child{border-top:0}
+.row>div{padding:18px 20px}
+.row>div:first-child{border-right:2px solid var(--line)}
+.row h3{margin-bottom:6px}
+.row .q{color:var(--soft);font-size:15px;margin:0}
+.row p{margin:0}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr)}.row>div:first-child{border-right:0;border-bottom:1px dashed var(--line)}}
+
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:2px solid var(--line)}
+.step{padding:18px;border-left:2px solid var(--line)}
+.step:first-child{border-left:0}
+.step .n{font-size:40px;font-weight:800;line-height:1;color:var(--emt);display:block;margin-bottom:8px}
+.step p{font-size:15px;margin:8px 0 0}
+.step .ex{background:var(--pk);color:var(--pki);padding:8px 10px;font-size:14px;margin-top:12px}
+@media(max-width:1000px){.steps{grid-template-columns:minmax(0,1fr)}.step{border-left:0;border-top:2px solid var(--line)}.step:first-child{border-top:0}}
+.qbox{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:16px}
+.qbox q{font-size:clamp(19px,2.4vw,24px);font-weight:600}
+.note{font-size:13px;color:var(--soft)}
+
+.stack{border:2px solid var(--line)}
+.sr{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.6fr);border-top:2px solid var(--line)}
+.sr:first-child{border-top:0;font-weight:800;background:var(--pk);color:var(--pki)}
+.sr>div{padding:12px 16px}
+.sr>div+div{border-left:1px solid var(--line)}
+.sr b{font-weight:800}
+@media(max-width:700px){.sr{grid-template-columns:minmax(0,1fr)}.sr:first-child{display:none}.sr>div+div{border-left:0;padding-top:0}.sr>div:first-child{font-weight:800;padding-bottom:4px}}
+
+.plan{border:2px solid var(--line)}
+.ph{display:grid;grid-template-columns:88px minmax(0,1.3fr) minmax(0,1fr);border-top:2px solid var(--line)}
+.ph:first-child{border-top:0}
+.ph>div{padding:16px 18px}
+.ph>div+div{border-left:1px solid var(--line)}
+.ph .num{font-size:30px;font-weight:800;line-height:1}
+.ph h3{margin-bottom:6px}
+.ph p{margin:0;font-size:15px}
+.ph .gate{font-size:15px}
+.ph .gate span{display:block;font-weight:600;font-size:13px;color:var(--soft);margin-bottom:2px}
+.ph.now{background:var(--em);color:#0b0b0b}
+.ph.now .gate span{color:#0b0b0b}
+.ph.v2{background:var(--pk);color:var(--pki)}
+.ph.v2 .gate span{color:var(--pki)}
+.flag{display:inline-block;font-size:13px;font-weight:800;border:2px solid #0b0b0b;padding:1px 8px;margin-left:8px;vertical-align:2px}
+@media(max-width:760px){.ph{grid-template-columns:56px minmax(0,1fr)}.ph .gate{grid-column:2;border-left:1px solid var(--line);border-top:1px dashed var(--line)}}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0;border:2px solid var(--line)}
+.two>div{padding:22px}
+.two>div+div{border-left:2px solid var(--line)}
+.two ul{margin:12px 0 0;padding-left:20px}
+.two li{margin-bottom:8px}
+.two .hd{background:var(--pk);color:var(--pki);margin:-22px -22px 0;padding:14px 22px;border-bottom:2px solid var(--line)}
+@media(max-width:740px){.two>div+div{border-left:0;border-top:2px solid var(--line)}}
+
+.comps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));border-top:2px solid var(--line);border-left:2px solid var(--line);margin-top:20px}
+.cp{padding:18px 20px;border-right:2px solid var(--line);border-bottom:2px solid var(--line)}
+.cp h3{font-size:22px;margin:8px 0 6px}
+.cp p{font-size:15px;margin:0}
+.cp.pub{background:var(--pk);color:var(--pki)}
+.ph-tag{display:inline-block;font-size:13px;font-weight:800;border:2px solid currentColor;padding:1px 8px}
+.deploy{margin-top:16px}
+footer{border-top:2px solid var(--line);font-size:14px;color:var(--soft)}
+footer p{max-width:none}
+:focus-visible{outline:3px solid var(--emt);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap scroll" style="padding-left:max(5vw,16px);padding-right:max(5vw,16px);max-width:none">
+<b>Legi Spider</b>
+<a href="#cible">Pour qui</a>
+<a href="#defis">Défis</a>
+<a href="#parcours">Parcours d'une question</a>
+<a href="#composants">Composants</a>
+<a href="#stack">Choix techniques</a>
+<a href="#plan">Plan</a>
+<a href="#risques">Risques</a>
+</div></nav>
+
+<section class="band"><div class="wrap">
+<div class="hero">
+ <div class="lead">
+  <h1>Un agent fiscal et juridique qui ne cite que ce qui existe</h1>
+  <p>Un assistant pour les experts-comptables : il répond aux questions de fiscalité de l'entreprise et du dirigeant, et de droit des sociétés, à partir des textes officiels, dans leur version applicable à la date des faits.</p>
+  <div class="verdict">
+   <strong>Faisable. Les risques sont juridiques, pas techniques.</strong>
+   <p>Toutes les briques existent et le volume est modeste. La difficulté tient aux dates d'application, à l'articulation loi / doctrine et aux limites de l'optimisation. On commence donc par le socle : les textes et leurs versions datées, sans IA.</p>
+  </div>
+ </div>
+ <figure>
+  <div class="scroll">
+  <svg viewBox="0 0 760 452" role="img" aria-label="Deux moteurs : l'ingestion lit chaque nuit les sources officielles et écrit dans PostgreSQL ; l'expert-comptable pose sa question dans le client web, le serveur API la transmet à l'agent, qui interroge PostgreSQL et fait rédiger la réponse par Mistral Large.">
+   <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+   <g font-family="Schibsted Grotesk, system-ui, sans-serif" font-size="12" fill="currentColor">
+    <text x="10" y="34" font-weight="600">Sources officielles</text>
+    <g stroke="currentColor" stroke-width="1.5" fill="var(--pk)">
+     <rect x="10" y="50" width="150" height="46"/><rect x="10" y="110" width="150" height="46"/><rect x="10" y="170" width="150" height="46"/><rect x="10" y="230" width="150" height="46"/>
+    </g>
+    <g fill="var(--pki)">
+     <text x="20" y="70" font-weight="800" font-size="13">LEGI</text><text x="20" y="87">CGI, LPF, codes</text>
+     <text x="20" y="130" font-weight="800" font-size="13">BOFiP-Impôts</text><text x="20" y="147">doctrine fiscale</text>
+     <text x="20" y="190" font-weight="800" font-size="13">JADE</text><text x="20" y="207">Conseil d'État</text>
+     <text x="20" y="250" font-weight="800" font-size="13">CASS, CAPP</text><text x="20" y="267">Cassation, cours d'appel</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)">
+     <line x1="160" y1="73" x2="208" y2="73"/><line x1="160" y1="133" x2="208" y2="133"/><line x1="160" y1="193" x2="208" y2="193"/><line x1="160" y1="253" x2="208" y2="253"/>
+    </g>
+    <text x="185" y="44" text-anchor="middle" font-weight="600">chaque nuit</text>
+    <rect x="210" y="50" width="150" height="226" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+    <text x="222" y="76" font-weight="800" font-size="13">Moteur 1</text>
+    <text x="222" y="94" font-weight="800" font-size="15">Ingestion</text>
+    <text x="222" y="130">lit le XML officiel</text>
+    <text x="222" y="156">date chaque version</text>
+    <text x="222" y="182">relie les renvois</text>
+    <text x="222" y="208">calcule les vecteurs</text>
+    <text x="222" y="226" fill="var(--soft)">(carte graphique)</text>
+    <line x1="360" y1="163" x2="396" y2="163" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+    <text x="378" y="153" text-anchor="middle">écrit</text>
+    <path d="M398,70 v186 a65,14 0 0 0 130,0 v-186" fill="var(--bg)" stroke="var(--emt)" stroke-width="3"/>
+    <ellipse cx="463" cy="70" rx="65" ry="14" fill="var(--bg)" stroke="var(--emt)" stroke-width="3"/>
+    <g text-anchor="middle">
+     <text x="463" y="116" font-weight="800" font-size="15">PostgreSQL</text>
+     <text x="463" y="144">textes</text><text x="463" y="164">versions datées</text><text x="463" y="184">liens</text><text x="463" y="204">vecteurs</text><text x="463" y="224">plein texte</text>
+    </g>
+    <line x1="600" y1="163" x2="531" y2="163" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+    <text x="565" y="153" text-anchor="middle">interroge</text>
+    <rect x="600" y="50" width="150" height="226" fill="#00a86b" stroke="currentColor" stroke-width="2"/>
+    <g fill="#0b0b0b">
+     <text x="612" y="76" font-weight="800" font-size="13">Moteur 2</text>
+     <text x="612" y="94" font-weight="800" font-size="15">Agent</text>
+     <text x="612" y="126">1  Qualifier</text><text x="612" y="150">2  Rechercher</text><text x="612" y="174">3  Dater, suivre renvois</text><text x="612" y="198">4  Classer</text><text x="612" y="222">5  Rédiger, vérifier</text>
+    </g>
+    <rect x="600" y="318" width="150" height="50" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+    <text x="612" y="338" font-weight="800">Serveur API</text><text x="612" y="355">comptes, historique</text>
+    <line x1="675" y1="318" x2="675" y2="279" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+    <text x="684" y="302">appelle</text>
+    <rect x="600" y="398" width="150" height="50" fill="var(--pk)" stroke="currentColor" stroke-width="1.5"/>
+    <g fill="var(--pki)"><text x="612" y="418" font-weight="800">Client web</text><text x="612" y="435">l'expert-comptable</text></g>
+    <line x1="675" y1="398" x2="675" y2="371" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+    <text x="684" y="390">question</text>
+    <rect x="398" y="318" width="130" height="50" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="410" y="338" font-weight="800">Mistral Large</text><text x="410" y="355">API hébergée UE</text>
+    <polyline points="598,255 562,255 562,343 531,343" fill="none" stroke="currentColor" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+    <text x="554" y="300" text-anchor="end">rédige</text>
+   </g>
+  </svg>
+  </div>
+  <figcaption>Deux moteurs indépendants qui se rencontrent dans la base. L'ingestion la met à jour chaque nuit ; l'agent, derrière le serveur API et le client web, l'interroge à chaque question et ne peut citer que ce qu'il y a trouvé.</figcaption>
+ </figure>
+</div>
+<div class="todo">
+ <h3>À faire maintenant</h3>
+ <ul>
+  <li>Docker lancé, pilote NVIDIA à jour : fait</li>
+  <li>Environnement Python du projet (venv, Python 3.14)</li>
+  <li>Trouver un expert-comptable ou fiscaliste pour 50 questions de référence</li>
+ </ul>
+</div>
+</div></section>
+
+<section class="band" id="cible"><div class="wrap">
+<h2>Pour l'expert-comptable qui conseille ses clients</h2>
+<p>L'outil aide le professionnel, qui reste seul responsable du conseil : l'expert-comptable peut donner des consultations juridiques et fiscales dans le cadre de sa mission (loi du 31 décembre 1971, art. 59). Les réponses s'adressent donc à un lecteur averti : terminologie exacte, références précises, conditions et risques détaillés.</p>
+<div class="scope" style="margin-top:20px">
+ <div class="v1"><span class="tag">Version 1</span><h3>Fiscalité de l'entreprise et du dirigeant, droit des sociétés</h3>
+  <ul>
+   <li>IS, IR professionnel (BIC, BNC), choix IR / IS</li>
+   <li>Rémunération et revenus du dirigeant</li>
+   <li>Holding : régime mère-fille, intégration fiscale, apport-cession</li>
+   <li>Plus-values professionnelles et de cession de titres</li>
+   <li>Transmission : pacte Dutreil, droits d'enregistrement</li>
+   <li>Crédits et réductions d'impôt des entreprises</li>
+   <li>Code de commerce et Code civil (sociétés, contrats)</li>
+  </ul></div>
+ <div class="v2"><span class="tag">Version 2</span><h3>Droit du travail</h3>
+  <ul>
+   <li>Code du travail</li>
+   <li>Conventions collectives (IDCC, avenants, extension)</li>
+   <li>Accords d'entreprise</li>
+   <li>Articulation en 3 blocs (art. L2253-1 à L2253-3)</li>
+  </ul>
+  <h3 style="margin-top:22px">Hors périmètre</h3>
+  <ul>
+   <li>TVA, fiscalité locale et internationale</li>
+   <li>Simulations chiffrées (plus tard, par des outils de calcul, jamais par le modèle de langue)</li>
+  </ul></div>
+</div>
+<p class="note" style="margin-top:10px">Le périmètre fiscal de la version 1 est une proposition, à confirmer.</p>
+</div></section>
+
+<section class="band" id="defis"><div class="wrap">
+<h2>Cinq défis du droit français, cinq réponses</h2>
+<div class="rows">
+ <div class="row"><div><h3>Les textes changent chaque année</h3><p class="q">Une loi de finances s'applique « aux exercices clos à compter du… ».</p></div>
+  <div><p>Chaque version d'article est stockée avec ses dates et son état. La date de référence est l'exercice ou l'année d'imposition, pas la date de la question. Un dispositif expiré n'est jamais présenté comme disponible.</p></div></div>
+ <div class="row"><div><h3>La loi ne dit pas tout</h3><p class="q">La doctrine BOFiP n'est pas du droit, mais elle engage l'administration.</p></div>
+  <div><p>La réponse sépare ce que dit la loi de ce qu'admet l'administration (doctrine opposable, art. L80 A du LPF) et signale tout écart entre les deux.</p></div></div>
+ <div class="row"><div><h3>Les articles se renvoient les uns aux autres</h3><p class="q">« sous réserve des dispositions de l'article 219… »</p></div>
+  <div><p>Découpage par article complet. Les renvois viennent des liens du XML officiel, complétés par extraction (plages, <i>bis</i>, <i>ter</i>, annexes). Chaque renvoi mène à la version applicable à la date de référence.</p></div></div>
+ <div class="row"><div><h3>Toutes les décisions ne pèsent pas pareil</h3><p class="q">Un arrêt publié il y a dix ans a pu être abandonné depuis.</p></div>
+  <div><p>Pondération selon la juridiction, la publication (Recueil Lebon A/B/C ; Bulletin B/R/L/C), la formation et la date. Les revirements sont signalés.</p></div></div>
+ <div class="row"><div><h3>Optimiser ne veut pas dire tout se permettre</h3><p class="q">Un montage sans substance économique est contestable.</p></div>
+  <div><p>Chaque dispositif vient avec toutes ses conditions et confronté à l'abus de droit (art. L64 et L64 A du LPF). En cas de doute, l'agent suggère un rescrit ; les dispositifs transfrontières à déclarer (DAC 6) sont signalés.</p></div></div>
+</div>
+</div></section>
+
+<section class="band" id="parcours"><div class="wrap">
+<h2>Le parcours d'une question, en cinq étapes</h2>
+<div class="qbox"><q>Mon client veut céder sa société en payant moins d'impôt sur la plus-value.</q><span class="note">Exemple d'illustration</span></div>
+<div class="steps">
+ <div class="step"><span class="n">1</span><h3>Qualifier</h3><p>Domaine, date de référence, forme sociale, régime d'imposition, détention du capital. S'il manque une donnée bloquante, l'agent pose la question au lieu de supposer.</p><div class="ex">Depuis quand détient-il les titres ? Cession prévue quand ?</div></div>
+ <div class="step"><span class="n">2</span><h3>Rechercher</h3><p>Les références citées sont lues directement. Sinon, la question est traduite en termes techniques, puis recherche par le sens et par les mots.</p><div class="ex">plus-value de cession de titres, apport-cession, art. 150-0 B ter</div></div>
+ <div class="step"><span class="n">3</span><h3>Dater, suivre les renvois</h3><p>Seules les versions applicables à la date sont gardées. Les articles cités et les paragraphes BOFiP qui les commentent sont ajoutés.</p><div class="ex">Version applicable à l'année de la cession</div></div>
+ <div class="step"><span class="n">4</span><h3>Classer</h3><p>Un reranker garde les 6 à 8 sources les plus pertinentes. La loi passe avant la doctrine ; la jurisprudence est pondérée.</p><div class="ex">Loi, puis BOFiP, puis Conseil d'État</div></div>
+ <div class="step"><span class="n">5</span><h3>Rédiger, vérifier</h3><p>Réponse en 5 parties : loi, doctrine, conditions, jurisprudence, risques. Les citations passent par des identifiants, et chaque phrase est contrôlée contre sa source.</p><div class="ex">Risque d'abus de droit signalé si le réinvestissement manque de substance</div></div>
+</div>
+</div></section>
+
+<section class="band" id="composants"><div class="wrap">
+<h2>Six composants autonomes, un point de rencontre : la base</h2>
+<p>Chaque composant se teste, se versionne et se déploie seul, dans un même dépôt. Le lecteur de données officielles ne connaît ni la base ni l'agent : il est réutilisable ailleurs.</p>
+<div class="comps">
+ <div class="cp"><span class="ph-tag">Phase 1</span><h3>spider</h3><p>Télécharge et lit les archives de la DILA ; produit des enregistrements neutres (bibliothèque Python et fichiers JSON Lines). Aucune base.</p></div>
+ <div class="cp"><span class="ph-tag">Phase 1</span><h3>indexer</h3><p>Seul propriétaire du schéma PostgreSQL : charge les enregistrements, synchronise chaque nuit, puis calcule les vecteurs.</p></div>
+ <div class="cp"><span class="ph-tag">Phase 2</span><h3>embeddings</h3><p>Service interne sur la carte graphique : vecteurs et tri. Seul détenteur du modèle, pour que textes et questions soient comparés avec le même.</p></div>
+ <div class="cp"><span class="ph-tag">Phase 3</span><h3>agent</h3><p>Le raisonnement en 5 étapes, en bibliothèque testable sans réseau. Lit la base en lecture seule.</p></div>
+ <div class="cp pub"><span class="ph-tag">Phase 4</span><h3>serveur</h3><p>API publique : comptes, conversations, réponses en flux, sources, historique, journal de traçabilité.</p></div>
+ <div class="cp pub"><span class="ph-tag">Phase 4</span><h3>client web</h3><p>L'écran de l'expert-comptable : conversation, date de référence, sources cliquables, questions de clarification, copie de la réponse.</p></div>
+</div>
+<p class="deploy"><b>Déploiement :</b> une image Docker par composant et un seul fichier Docker Compose, le même en développement et sur le serveur de production (hébergé dans l'UE). Tests et construction des images automatiques à chaque modification.</p>
+</div></section>
+
+<section class="band" id="stack"><div class="wrap">
+<h2>Les choix techniques retenus</h2>
+<div class="stack">
+ <div class="sr"><div>Brique</div><div>Choix</div><div>Pourquoi</div></div>
+ <div class="sr"><div>Sources</div><div><b>Exports DILA</b> (LEGI, JADE, CASS, CAPP), <b>BOFiP</b> (data.gouv.fr)</div><div>Gratuits, officiels, sans compte. Export complet puis mises à jour quotidiennes : plus robuste que des appels API limités en nombre. Le BOFiP publié n'a pas d'historique : le système le constitue lui-même dès le premier chargement.</div></div>
+ <div class="sr"><div>Base</div><div><b>PostgreSQL + pgvector</b>, sous Docker</div><div>Versions, liens, filtres de date et vecteurs dans une seule base. Recherche isolée derrière une interface pour pouvoir brancher un moteur dédié si besoin.</div></div>
+ <div class="sr"><div>Vecteurs et tri</div><div><b>BGE-M3</b> + <b>BGE-Reranker-v2-m3</b></div><div>Bons en français, gratuits, exécutés sur la carte graphique locale. BGE-M3 produit aussi des vecteurs « creux » proches d'une recherche par mots.</div></div>
+ <div class="sr"><div>Orchestration</div><div><b>LangGraph</b> (Python 3.14, venv)</div><div>Graphe d'étapes déterministe, vérifiable, avec arrêt pour poser une question.</div></div>
+ <div class="sr"><div>Modèle de langue</div><div><b>Mistral Large</b>, API UE</div><div>Hébergement européen, compatible avec le secret professionnel ; fournisseur remplaçable.</div></div>
+ <div class="sr"><div>Évaluation</div><div><b>DeepEval</b> ou <b>Ragas</b> + jeu de référence</div><div>Mesure la fidélité aux sources et détecte les références inventées avant chaque mise en service.</div></div>
+</div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+<h2>Le plan, phase par phase</h2>
+<p>Chaque phase a un critère de passage mesurable. On ne passe à la suivante que lorsqu'il est atteint.</p>
+<div class="plan" style="margin-top:20px">
+ <div class="ph now"><div class="num">0</div><div><h3>Cadrage et environnement <span class="flag">en cours</span></h3><p>PostgreSQL + pgvector sous Docker, environnement Python. Jeu de 50 questions avec un professionnel. Périmètre fiscal confirmé.</p></div><div class="gate"><span>Critère de passage</span>Base opérationnelle, 50 questions validées</div></div>
+ <div class="ph now"><div class="num">1</div><div><h3>Socle légal, sans IA <span class="flag">on commence ici</span></h3><p>Composants spider et indexer : CGI, annexes et LPF chargés depuis l'export LEGI, versions datées, liens. Une commande renvoie un article dans sa version applicable à une date. Images Docker et tests automatiques.</p></div><div class="gate"><span>Critère de passage</span>Échantillon de 50 articles et dates conforme à Légifrance à 100 %</div></div>
+ <div class="ph"><div class="num">2</div><div><h3>Recherche hybride</h3><p>Service de vecteurs (BGE-M3), recherche plein texte, fusion, filtre de date, accès direct par référence.</p></div><div class="gate"><span>Critère de passage</span>Rappel des sources attendues mesuré sur le jeu</div></div>
+ <div class="ph"><div class="num">3</div><div><h3>Agent minimal</h3><p>Graphe en 5 étapes, citations par identifiant, vérification phrase par phrase.</p></div><div class="gate"><span>Critère de passage</span>0 référence inventée ; première mesure de fidélité</div></div>
+ <div class="ph"><div class="num">4</div><div><h3>Serveur et client web</h3><p>API publique (comptes, conversations, réponses en flux) et premier écran web, pour que le professionnel teste l'outil lui-même.</p></div><div class="gate"><span>Critère de passage</span>Le professionnel pose les questions du jeu depuis son navigateur</div></div>
+ <div class="ph"><div class="num">5</div><div><h3>Doctrine</h3><p>BOFiP par paragraphe, liens vers le CGI, historique constitué, articulation loi / doctrine, reranker.</p></div><div class="gate"><span>Critère de passage</span>Écarts loi / doctrine signalés sur les cas pièges</div></div>
+ <div class="ph"><div class="num">6</div><div><h3>Droit des sociétés</h3><p>Code de commerce et Code civil ; questions mixtes fiscal / sociétés.</p></div><div class="gate"><span>Critère de passage</span>Questions mixtes du jeu traitées</div></div>
+ <div class="ph"><div class="num">7</div><div><h3>Jurisprudence</h3><p>Conseil d'État (JADE), Cour de cassation chambre commerciale (CASS) ; pondération et revirements.</p></div><div class="gate"><span>Critère de passage</span>Revirements signalés sur les cas pièges</div></div>
+ <div class="ph"><div class="num">8</div><div><h3>Garde-fous de l'optimisation</h3><p>Abus de droit, dispositifs expirés, rescrit, DAC 6. Jeu porté à 200 questions.</p></div><div class="gate"><span>Critère de passage</span>Critères d'acceptation du cahier des charges atteints</div></div>
+ <div class="ph"><div class="num">9</div><div><h3>Exploitation</h3><p>Synchronisation nocturne planifiée et surveillée, sauvegardes, HTTPS, mise en production.</p></div><div class="gate"><span>Critère de passage</span>Mise à jour J+1 automatique et surveillée</div></div>
+ <div class="ph v2"><div class="num">v2</div><div><h3>Droit du travail</h3><p>Code du travail, conventions collectives, accords d'entreprise, chambre sociale ; 3 blocs, IDCC.</p></div><div class="gate"><span>Critère de passage</span>À définir</div></div>
+</div>
+</div></section>
+
+<section class="band" id="risques"><div class="wrap">
+<h2>Ce qui peut faire échouer le projet</h2>
+<div class="two">
+ <div><h3 class="hd">Risques et parades</h3>
+  <ul>
+   <li><b>Pas de jeu de référence validé</b> : sans lui, impossible de savoir si l'agent a raison. C'est le risque n°1 ; il se traite dès la phase 0.</li>
+   <li><b>Date d'application mal déterminée</b> : la date de référence fiscale est distincte de la date de version, et les dispositions transitoires sont consultées.</li>
+   <li><b>Montage contestable recommandé</b> : contrôle systématique de l'abus de droit, critère d'acceptation à 100 %.</li>
+   <li><b>Bonne source, mauvaise affirmation</b> : chaque phrase est vérifiée contre la source qu'elle cite.</li>
+  </ul></div>
+ <div><h3 class="hd">Points encore ouverts</h3>
+  <ul>
+   <li>Périmètre fiscal exact de la version 1</li>
+   <li>Professionnel disponible pour construire le jeu de référence</li>
+   <li>Hébergement des modèles en production</li>
+   <li>Intégration éventuelle au logiciel du cabinet, en plus du client web</li>
+   <li>Volume de questions, temps de réponse visé, budget mensuel</li>
+  </ul></div>
+</div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p>Document de travail du 12 décembre 2026. Détails complets dans le cahier des charges (version 3) et la conception d'architecture du dépôt. Données publiques sous Licence Ouverte 2.0 (DILA, DGFiP, Cour de cassation, Conseil d'État).</p>
+</div></footer>
+
+</body>
+</html>

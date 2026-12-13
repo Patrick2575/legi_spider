@@ -1,0 +1,14 @@
+line-length = 110
+target-version = "py314"
+extend-exclude = ["docs"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+# Textes et messages en français : les caractères typographiques sont voulus.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[lint.isort]
+known-first-party = ["legi_spider", "legi_index"]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["E501"]
