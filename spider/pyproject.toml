@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "legi-spider"
+version = "0.1.0"
+description = "Lecture des archives open data de la DILA (LEGI) en enregistrements neutres"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "lxml>=6.0",
+    "httpx>=0.28",
+    "typer>=0.15",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=6",
+    "mypy>=1.15",
+    "lxml-stubs",
+    "ruff>=0.9",
+    "pre-commit>=4",
+]
+
+[project.scripts]
+legi-spider = "legi_spider.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+legi_spider = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
