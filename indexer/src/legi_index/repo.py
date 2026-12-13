@@ -3,12 +3,13 @@
 Aucune fonction ne valide la transaction : l'appelant décide du commit.
 """
 
-from dataclasses import astuple
-from datetime import datetime
+from dataclasses import astuple, dataclass
+from datetime import date, datetime
 
 from legi_index.db import Connexion
 from legi_spider.citations import to_rows
 from legi_spider.models import ArticleVersion, InfoArchive
+from legi_spider.numeros import num_key
 
 SOURCE_LEGI = "LEGI"
 
@@ -90,3 +91,56 @@ def marquer_appliquee(conn: Connexion, info: InfoArchive) -> None:
         "INSERT INTO sync_etat (source, fichier, horodatage, est_global) VALUES (%s, %s, %s, %s)",
         (SOURCE_LEGI, info.fichier, info.horodatage, info.est_global),
     )
+
+
+_COLONNES = (
+    "id, texte_id, num, num_key, etat, date_debut, date_fin, chemin, "
+    "contenu_html, contenu_texte, nota_texte, source_fichier"
+)
+# Règle de sélection : version couvrant la date, hors versions jamais entrées en vigueur ou annulées ;
+# en cas de chevauchement, la plus récente l'emporte.
+_VERSION_A_DATE = f"""
+SELECT {_COLONNES} FROM article_version
+WHERE texte_id = %s AND num_key = %s AND date_debut <= %s AND %s < date_fin
+  AND etat NOT IN ('MODIFIE_MORT_NE', 'ANNULE')
+ORDER BY date_debut DESC, id DESC
+LIMIT 1
+"""
+
+
+@dataclass(frozen=True)
+class Renvoi:
+    libelle: str
+    texte_id: str
+    num_key: str
+    version: ArticleVersion | None
+
+
+def version_a_date(conn: Connexion, texte_id: str, num: str, d: date) -> ArticleVersion | None:
+    """Version de l'article applicable à la date d, ou None s'il n'y en a aucune."""
+    ligne = conn.execute(_VERSION_A_DATE, (texte_id, num_key(num), d, d)).fetchone()
+    return ArticleVersion(**ligne) if ligne else None
+
+
+def renvois(conn: Connexion, version_id: str, d: date) -> list[Renvoi]:
+    """Articles du corpus cités par la version, chacun dans sa version applicable à la date d."""
+    lignes = conn.execute(
+        """
+        SELECT l.libelle,
+               coalesce(cible.texte_id, l.cible_texte_id) AS texte_id,
+               coalesce(cible.num_key, l.cible_num_key) AS num_key
+        FROM lien l LEFT JOIN article_version cible ON cible.id = l.cible_version_id
+        WHERE l.version_id = %s AND l.typelien = 'CITATION'
+        ORDER BY l.id
+        """,
+        (version_id,),
+    ).fetchall()
+    vus: set[tuple[str, str]] = set()
+    resultat: list[Renvoi] = []
+    for ligne in lignes:
+        cle = (ligne["texte_id"], ligne["num_key"])
+        if cle[0] is None or cle[1] is None or cle in vus:
+            continue
+        vus.add(cle)
+        resultat.append(Renvoi(ligne["libelle"], cle[0], cle[1], version_a_date(conn, cle[0], cle[1], d)))
+    return resultat
