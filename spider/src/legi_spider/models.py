@@ -1,6 +1,7 @@
 """Enregistrements neutres produits par legi-spider."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 
 
 @dataclass(frozen=True)
@@ -22,3 +23,22 @@ class LienRow:
     cible_texte_id: str | None
     cible_num_key: str | None
     libelle: str
+
+
+@dataclass
+class ArticleVersion:
+    """Une version datée d'un article."""
+
+    id: str
+    texte_id: str
+    num: str
+    num_key: str
+    etat: str
+    date_debut: date
+    date_fin: date
+    chemin: str
+    contenu_html: str
+    contenu_texte: str
+    nota_texte: str
+    source_fichier: str
+    liens: list[Lien] = field(default_factory=list)
