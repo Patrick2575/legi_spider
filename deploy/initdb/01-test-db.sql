@@ -1,0 +1,1 @@
+CREATE DATABASE legi_test;

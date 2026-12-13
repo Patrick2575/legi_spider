@@ -13,7 +13,7 @@ repos:
         types: [python]
       - id: mypy
         name: mypy --strict
-        entry: mypy spider/src
+        entry: mypy spider/src indexer/src
         language: system
         types: [python]
         pass_filenames: false
