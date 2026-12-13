@@ -220,7 +220,8 @@ Le traitement d'une requête utilisateur suit un graphe d'états strict en **5 �
 ## 6. Exigences non fonctionnelles
 
 * **Fraîcheur des données :** base mise à jour au plus tard J+1 après publication officielle.
-* **Traçabilité :** chaque réponse conserve la liste des sources utilisées (identifiants de version) et la date de la base, afin que l'expert-comptable puisse justifier son conseil.
+* **Traçabilité :** chaque réponse est journalisée avec la question, la date de référence, l'heure, la réponse et, pour chaque source utilisée, son identifiant **et le texte exact remis au modèle**. Le journal suffit seul à montrer ce que le moteur avait sous les yeux, quelles que soient les évolutions ultérieures de la base, afin que l'expert-comptable puisse justifier son conseil.
+* **Conservation des versions :** une version retirée par la DILA (liste de suppression des incréments) n'est pas effacée : elle est marquée supprimée (date et archive), n'est plus jamais proposée comme applicable, et reste consultable par son identifiant.
 * **Confidentialité :** les questions contiennent des informations couvertes par le secret professionnel de l'expert-comptable (situation financière des clients, données personnelles des dirigeants) ; hébergement et traitements dans l'UE, aucune réutilisation des données pour l'entraînement de modèles, durée de conservation à définir.
 * **Environnement de développement :** exécution locale (PostgreSQL, modèles d'embeddings et de reranking sur la carte graphique locale).
 * **Latence cible, volumétrie et budget :** *à définir* (voir § 9).
@@ -269,3 +270,4 @@ L'évaluation est le principal risque du projet : sans jeu de référence valid�
 | 6 | Hébergement des modèles en production (BGE-M3, reranker) | Coûts, latence | Développement : carte graphique locale ; production ouverte |
 | 7 | Interface utilisateur (API, chat web, intégration dans un logiciel de cabinet) | Périmètre de développement | **Architecture tranchée** : serveur API public + client web (phase 4) ; intégration à un logiciel de cabinet à étudier plus tard |
 | 8 | Volumétrie, latence cible et budget mensuel | Dimensionnement | Ouvert |
+| 9 | Journal des réponses : durée de conservation et droits d'accès (il contient des informations sur les clients, couvertes par le secret professionnel et le RGPD) | Conformité, stockage | **Principe tranché** : journal avec copie des textes utilisés ; durée et accès à fixer en phase 4 |
