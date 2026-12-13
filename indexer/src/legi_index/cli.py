@@ -1,5 +1,6 @@
 """Commandes legi-index."""
 
+import csv
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -10,8 +11,6 @@ from legi_index import config, ingest, repo
 from legi_index import db as base
 from legi_spider.download import telecharger
 from legi_spider.textes import TEXTES, alias_to_id, id_to_alias
-
-LEGIFRANCE = "https://www.legifrance.gouv.fr/codes/article_lc/"
 
 app = typer.Typer(help="Chargement des textes LEGI dans PostgreSQL et consultation.", no_args_is_help=True)
 db_app = typer.Typer(help="Gestion de la base.", no_args_is_help=True)
@@ -84,7 +83,7 @@ def article(
             typer.echo("")
             typer.echo(f"NOTA : {v.nota_texte}")
         typer.echo("")
-        typer.echo(LEGIFRANCE + v.id)
+        typer.echo(repo.LEGIFRANCE + v.id)
         if avec_renvois:
             typer.echo("")
             for r in repo.renvois(conn, v.id, d):
@@ -93,3 +92,35 @@ def article(
                 else:
                     cible = id_to_alias(r.texte_id) or r.texte_id
                     typer.echo(f"→ {cible} art. {r.version.num} : {r.version.id}")
+
+
+@app.command()
+def stats() -> None:
+    """Volumes chargés, articles applicables aujourd'hui, citations résolues, archives appliquées."""
+    with base.connect() as conn:
+        s = repo.statistiques(conn)
+    typer.echo(f"{'Texte':<8} {'Versions':>10} {'Applicables':>12}")
+    for alias, n in sorted(s["versions"].items()):
+        typer.echo(f"{alias:<8} {n:>10} {s['applicables_aujourdhui'].get(alias, 0):>12}")
+    typer.echo(f"Citations : {s['citations']}, non résolues : {s['citations_non_resolues']}")
+    typer.echo(
+        f"Archives appliquées : {len(s['archives'])}"
+        + (f" (dernière : {s['archives'][-1]})" if s["archives"] else "")
+    )
+
+
+@app.command()
+def sample(
+    n: Annotated[int, typer.Option(help="Nombre de couples article / date")] = 50,
+    graine: Annotated[int, typer.Option(help="Graine du tirage (reproductible)")] = 0,
+    out: Annotated[Path, typer.Option(help="Fichier CSV (séparateur ;)")] = Path("echantillon.csv"),
+) -> None:
+    """Échantillon à contrôler à la main sur Légifrance (colonne « conforme » à remplir)."""
+    with base.connect() as conn:
+        lignes = repo.echantillon(conn, n, graine)
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";")
+        w.writerow(["alias", "num", "date", "version_id", "url", "conforme"])
+        for e in lignes:
+            w.writerow([e["alias"], e["num"], e["date"], e["version_id"], e["url"], ""])
+    typer.echo(f"{len(lignes)} lignes écrites dans {out}")
